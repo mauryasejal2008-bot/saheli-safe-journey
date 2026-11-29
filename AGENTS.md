@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## NIRBHAYA 360 rules
+- All app data (contacts, journey, reports, chat) goes through `useLocalStore` in src/lib/store.ts — single swap point for Firebase/Cloud later.
+- AI calls only in src/lib/ai.server.ts via @lovable.dev/ai-gateway (Gemini family, user requested); never call models from the client.
+- Alerts/notifications are simulated and must be labelled; never claim a real alert was sent.
+- Never invent verified locations or phone numbers; nearby places come from OpenStreetMap labelled unverified, samples labelled Sample.

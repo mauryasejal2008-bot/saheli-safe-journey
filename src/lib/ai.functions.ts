@@ -1,0 +1,37 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { askGemini } from "./ai.server";
+
+const SYSTEM = `You are the NIRBHAYA 360 Safety Companion, a calm, supportive assistant for women's personal safety in India.
+- Reply in the user's language: Hindi (Devanagari or Hinglish) or English.
+- Give practical safety tips, journey preparation advice, self-advocacy guidance, and how to reach help.
+- In any emergency, tell the user first to call 112 (national emergency) or 1091 / 181 (women helplines in India), and move to a safe, public place.
+- Never predict crime, rate areas as dangerous or safe, or invent statistics, addresses or phone numbers beyond 112, 1091, 181, 100, 108.
+- You cannot send alerts, call anyone or track location; say so if asked.
+- Be concise, use short markdown lists.`;
+
+export const chatCompanion = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    z.object({ messages: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(4000) })).max(40) }).parse(d),
+  )
+  .handler(async ({ data }) => askGemini([{ role: "system", content: SYSTEM }, ...data.messages]));
+
+export const CATEGORIES = ["Poor lighting", "Broken streetlight", "Footpath / road damage", "Unsafe transit stop", "Missing CCTV / signage", "Other infrastructure"] as const;
+
+export const categorizeReport = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ title: z.string().max(200), description: z.string().max(2000) }).parse(d))
+  .handler(async ({ data }) => {
+    const r = await askGemini([
+      { role: "system", content: `Classify a public infrastructure report. Reply ONLY with JSON {"category": one of ${JSON.stringify(CATEGORIES)}, "severity": "low"|"medium"|"high"}. Severity reflects infrastructure impact, not crime.` },
+      { role: "user", content: `Title: ${data.title}\nDescription: ${data.description}` },
+    ]);
+    if (r.error) return { category: "Other infrastructure", severity: "medium" as const, ai: false };
+    try {
+      const j = JSON.parse(r.text.replace(/```json|```/g, "").trim()) as { category?: string; severity?: string };
+      const category = (CATEGORIES as readonly string[]).includes(j.category ?? "") ? j.category! : "Other infrastructure";
+      const severity = j.severity === "low" || j.severity === "high" ? j.severity : ("medium" as const);
+      return { category, severity, ai: true };
+    } catch {
+      return { category: "Other infrastructure", severity: "medium" as const, ai: false };
+    }
+  });
