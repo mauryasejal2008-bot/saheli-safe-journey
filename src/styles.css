@@ -115,7 +115,11 @@
   --sidebar-ring: oklch(0.61 0.22 293);
   --gradient-primary: linear-gradient(135deg, var(--primary), var(--primary-glow));
   --gradient-sos: linear-gradient(135deg, oklch(0.62 0.23 22), oklch(0.55 0.22 350));
+  --gradient-journey: linear-gradient(145deg, color-mix(in oklab, var(--primary) 13%, var(--card)), var(--card) 72%);
   --shadow-glow: 0 12px 40px -12px color-mix(in oklab, var(--primary) 60%, transparent);
+  --shadow-card: 0 16px 38px -24px oklch(0 0 0 / 80%);
+  --shadow-sos: 0 18px 45px -18px color-mix(in oklab, var(--destructive) 55%, transparent);
+  --shadow-nav: 0 -12px 36px -24px oklch(0 0 0 / 90%);
   color-scheme: dark;
 }
 
@@ -166,10 +170,36 @@
   }
 }
 
+@utility app-surface {
+  background-image: radial-gradient(circle at 85% 0%, color-mix(in oklab, var(--primary) 9%, transparent), transparent 22rem);
+  background-repeat: no-repeat;
+}
 @utility bg-gradient-primary { background-image: var(--gradient-primary); }
 @utility bg-gradient-sos { background-image: var(--gradient-sos); }
+@utility bg-gradient-journey { background-image: var(--gradient-journey); }
 @utility shadow-glow { box-shadow: var(--shadow-glow); }
-@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-@utility animate-rise { animation: rise 0.35s ease-out both; }
-@keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--destructive) 60%, transparent); } 100% { box-shadow: 0 0 0 28px transparent; } }
-@utility animate-pulse-ring { animation: pulse-ring 1.6s ease-out infinite; }
+@utility shadow-card { box-shadow: var(--shadow-card); }
+@utility shadow-sos { box-shadow: var(--shadow-sos); }
+@utility shadow-nav { box-shadow: var(--shadow-nav); }
+@utility dashboard-card {
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+  &:active { transform: scale(0.985); }
+  @media (hover: hover) {
+    &:hover { transform: translateY(-2px); border-color: color-mix(in oklab, var(--primary) 35%, transparent); }
+  }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@utility animate-rise { animation: rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--destructive) 45%, transparent); } 100% { box-shadow: 0 0 0 24px transparent; } }
+@utility animate-pulse-ring { animation: pulse-ring 2s ease-out infinite; }
+@keyframes status-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+@utility animate-status-pulse { animation: status-pulse 2s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
