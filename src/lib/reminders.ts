@@ -1,0 +1,86 @@
+import { journeyDeadline } from "@/lib/journey";
+import type { Journey } from "@/lib/store";
+
+export type ReminderMode = "unsupported" | "denied" | "default" | "granted" | "scheduled" | "best-effort" | "error";
+
+const tagFor = (journey: Journey) => `saheli-journey-${journey.startedAt}`;
+
+export function notificationPermission(): NotificationPermission | "unsupported" {
+  return "Notification" in window ? Notification.permission : "unsupported";
+}
+
+async function reminderWorker() {
+  if (!("serviceWorker" in navigator)) throw new Error("Service workers are unavailable");
+  return navigator.serviceWorker.register("/journey-reminder-sw.js", { scope: "/" });
+}
+
+export async function requestReminderPermission(): Promise<ReminderMode> {
+  if (!("Notification" in window)) return "unsupported";
+  const permission = Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission;
+  if (permission === "denied") return "denied";
+  if (permission === "default") return "default";
+  try {
+    await reminderWorker();
+    return "default";
+  } catch {
+    return "error";
+  }
+}
+
+async function closePrevious(registration: ServiceWorkerRegistration, journey: Journey) {
+  const notifications = await registration.getNotifications({ tag: tagFor(journey) });
+  notifications.forEach((notification) => notification.close());
+}
+
+export async function scheduleJourneyReminder(journey: Journey): Promise<ReminderMode> {
+  if (!("Notification" in window)) return "unsupported";
+  if (Notification.permission !== "granted") return Notification.permission;
+  if (journey.remindersEnabled === false) return "default";
+  try {
+    const registration = await reminderWorker();
+    await closePrevious(registration, journey);
+    const deadlineAt = journeyDeadline(journey);
+    const title = "Saheli check-in reminder";
+    const body = `Your journey to ${journey.to} needs a check-in. Open Saheli to confirm you are safe.`;
+    const tag = tagFor(journey);
+    const timestampWindow = window as unknown as { TimestampTrigger?: new (timestamp: number) => object };
+
+    if (timestampWindow.TimestampTrigger && deadlineAt > Date.now()) {
+      const options = {
+        body, tag, icon: "/saheli-192.png", badge: "/saheli-192.png",
+        data: { url: "/journey" }, showTrigger: new timestampWindow.TimestampTrigger(deadlineAt),
+      } as NotificationOptions;
+      await registration.showNotification(title, options);
+      return "scheduled";
+    }
+
+    registration.active?.postMessage({ type: "SCHEDULE_REMINDER", journeyId: journey.startedAt, deadlineAt, title, body, tag });
+    return "best-effort";
+  } catch {
+    return "error";
+  }
+}
+
+export async function showOverdueReminder(journey: Journey) {
+  if (!("Notification" in window) || Notification.permission !== "granted" || journey.remindersEnabled === false) return;
+  try {
+    const registration = await reminderWorker();
+    await registration.showNotification("Saheli check-in overdue", {
+      body: `Your check-in for ${journey.to} is overdue. Open Saheli for safety actions.`,
+      tag: tagFor(journey), icon: "/saheli-192.png", data: { url: "/journey" },
+    });
+  } catch {
+    // In-app overdue actions remain available if the platform refuses delivery.
+  }
+}
+
+export async function cancelJourneyReminder(journey: Journey) {
+  if (!("serviceWorker" in navigator)) return;
+  try {
+    const registration = await reminderWorker();
+    registration.active?.postMessage({ type: "CANCEL_REMINDER", journeyId: journey.startedAt });
+    if ("Notification" in window && Notification.permission === "granted") await closePrevious(registration, journey);
+  } catch {
+    // Cancellation is idempotent; stale in-app timers are still derived from state.
+  }
+}

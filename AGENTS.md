@@ -29,8 +29,9 @@ use the editor.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
 
-## NIRBHAYA 360 rules
+## Saheli – Safe Journey rules
 - All app data (contacts, journey, reports, chat) goes through `useLocalStore` in src/lib/store.ts — single swap point for Firebase/Cloud later.
 - AI calls only in src/lib/ai.server.ts via @lovable.dev/ai-gateway (Gemini family, user requested); never call models from the client.
-- Alerts/notifications are simulated and must be labelled; never claim a real alert was sent.
-- Never invent verified locations or phone numbers; nearby places come from OpenStreetMap labelled unverified, samples labelled Sample.
+- Contact alerts are never claimed as delivered; device reminders are described by actual permission and scheduling capability, and all simulations are labelled DEMO MODE.
+- Journey deadlines use persisted absolute timestamps; the dedicated notification worker has no app-shell cache because closed-browser delivery is not guaranteed.
+- Never invent verified locations or phone numbers; nearby places come from OpenStreetMap labelled unverified, samples labelled DEMO MODE.

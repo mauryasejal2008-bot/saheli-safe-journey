@@ -83,11 +83,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "NIRBHAYA 360 — Proactive Women's Safety" },
-      { name: "description", content: "Plan safer journeys, coordinate with your trusted circle, find nearby help and report unsafe infrastructure." },
-      
-      { property: "og:title", content: "NIRBHAYA 360 — Proactive Women's Safety" },
-      { property: "og:description", content: "Plan safer journeys, coordinate with your trusted circle, find nearby help and report unsafe infrastructure." },
+      { title: "Saheli – Safe Journey" },
+      { name: "description", content: "Persistent journey check-ins, emergency tools, trusted contacts and accessible safety support." },
+      { name: "theme-color", content: "#0B1020" },
+      { property: "og:title", content: "Saheli – Safe Journey" },
+      { property: "og:description", content: "Persistent journey check-ins, emergency tools, trusted contacts and accessible safety support." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       
@@ -100,6 +100,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "apple-touch-icon", href: "/saheli-192.png" },
     ],
   }),
   shellComponent: RootShell,
