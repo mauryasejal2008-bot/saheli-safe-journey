@@ -12,11 +12,11 @@ const SYSTEM = `You are the Saheli – Safe Journey Safety Companion, a calm, su
 
 export const chatCompanion = createServerFn({ method: "POST" })
   .inputValidator((d) =>
-    z.object({ messages: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(4000) })).max(40) }).parse(d),
+    z.object({ messages: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(4000) })).max(40), language: z.enum(["en", "hi", "hinglish", "bn", "mr", "ta", "te", "kn", "ml", "gu", "pa", "ur"]).default("en") }).parse(d),
   )
-  .handler(async ({ data }) => askGemini([{ role: "system", content: SYSTEM }, ...data.messages]));
+  .handler(async ({ data }) => askGemini([{ role: "system", content: `${SYSTEM}\nThe selected interface language code is ${data.language}. Reply in that language. For hinglish, use natural Hindi-English in Latin script. Keep emergency numbers as digits.` }, ...data.messages]));
 
-export const CATEGORIES = ["Poor lighting", "Isolated location", "Harassment concern", "Transport safety", "Unsafe infrastructure", "Other safety"] as const;
+export const CATEGORIES = ["Poor lighting", "Broken streetlight", "Isolated location", "Harassment concern", "Transport safety", "Unsafe infrastructure", "Non-functional help point", "Incorrect emergency information", "Other safety"] as const;
 
 export const categorizeReport = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ title: z.string().max(200), description: z.string().max(2000) }).parse(d))

@@ -1,13 +1,15 @@
-# Saheli pro-level upgrade
+# Saheli advanced safety upgrade
 
-- [ ] Audit all existing routes, storage, location, and integrations without replacing working features.
-- [ ] Rename the product to Saheli – Safe Journey and refine responsive navigation and visual polish.
-- [ ] Upgrade the dashboard with live location, journey countdown/check-in, permissions, shortcuts, and safety tips.
-- [ ] Rebuild Journey Guardian state around persistent absolute deadlines, recurring check-ins, extension, completion, and overdue recovery.
-- [ ] Add consented browser notifications and best-effort service-worker reminders with explicit reliability status.
-- [ ] Complete missed check-in actions, SOS session workflow, and real location handling.
-- [ ] Upgrade Trusted Circle validation, primary contact, calling, sharing, and confirmations.
-- [ ] Upgrade Nearby Help categories, real results/actions, and Community Safety report metadata and unverified labels.
-- [ ] Add bilingual companion quick actions, safety tips, settings/privacy/data controls, and an isolated resettable demo mode.
-- [ ] Test core rules, full navigation and workflows, mobile/tablet/desktop layouts, accessibility, and build health.
-- [ ] Report fully functional, partial, demo-only, and backend/native-dependent capabilities precisely.
+- [x] Audit the existing routes, storage, location, reminders, companion and demo architecture.
+- [x] Add scalable 12-language preferences, onboarding, core safety translations, regional fonts and AI language support.
+- [x] Add quick check-in actions, online/offline status, offline emergency directory and saved last location.
+- [x] Upgrade Rescue Relay with configurable countdown, consent-based multi-contact sharing and honest delivery states.
+- [x] Add journey history, sharing expiry, per-contact journey permissions and emergency preferences.
+- [x] Add voice accessibility controls with permission-safe speech recognition and text-to-speech.
+- [x] Extend community reports with optional photos, non-functional help points, incorrect information and report status.
+- [x] Extend nearby help metadata, operating hours, verification labels and incorrect-information reporting.
+- [x] Improve demo scenarios without sending real alerts or mixing demo and real data.
+- [x] Add focused journey expiry, multilingual and routing tests; confirm the preview build is healthy.
+- [ ] Complete translation of secondary detail copy and obtain regional expert review — blocked by workspace credits and reviewer availability.
+- [ ] Complete full browser and physical-device validation — blocked by workspace credits.
+- [x] Report working, partial, demo-only and native/backend-dependent capabilities precisely.

@@ -41,7 +41,7 @@ function Circle() {
     if (!/^\+?\d{6,15}$/.test(phone)) { setError("Enter a valid phone number with 6–15 digits."); return; }
     if (contacts.some((contact) => contact.id !== editing?.id && contact.phone.replace(/[\s()-]/g, "") === phone)) { setError("This phone number is already in your circle."); return; }
     if (editing) setContacts((previous) => previous.map((contact) => contact.id === editing.id ? { ...contact, name, phone, relation } : contact));
-    else setContacts((previous) => [...previous, { id: uid(), name, phone, relation, trusted: true, primary: previous.length === 0 }]);
+    else setContacts((previous) => [...previous, { id: uid(), name, phone, relation, trusted: true, primary: previous.length === 0, journeySharing: true, emergencyAlerts: true }]);
     setOpen(false);
     toast.success(editing ? "Contact updated" : "Contact added");
   };
@@ -77,10 +77,15 @@ function Circle() {
               <Button size="icon" variant="ghost" aria-label={`Remove ${contact.name}`} onClick={() => setRemoving(contact)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
             </div>
           </div>
-          <label className="mt-3 flex items-center gap-2 text-xs text-muted-foreground"><Switch checked={contact.trusted} onCheckedChange={(value) => setContacts((previous) => previous.map((item) => item.id === contact.id ? { ...item, trusted: value } : item))} aria-label={`Include ${contact.name} in safety options`} />Include in journey and SOS options</label>
+          <div className="mt-3 space-y-2 rounded-2xl bg-secondary/25 p-3">
+            <label className="flex items-center gap-2 text-xs text-muted-foreground"><Switch checked={contact.trusted} onCheckedChange={(value) => setContacts((previous) => previous.map((item) => item.id === contact.id ? { ...item, trusted: value } : item))} aria-label={`Include ${contact.name} in safety options`} />Include in safety options</label>
+            <label className="flex items-center gap-2 text-xs text-muted-foreground"><Switch checked={contact.journeySharing !== false} onCheckedChange={(value) => setContacts((previous) => previous.map((item) => item.id === contact.id ? { ...item, journeySharing: value } : item))} aria-label={`Allow journey sharing with ${contact.name}`} />Journey-specific sharing permission</label>
+            <label className="flex items-center gap-2 text-xs text-muted-foreground"><Switch checked={contact.emergencyAlerts !== false} onCheckedChange={(value) => setContacts((previous) => previous.map((item) => item.id === contact.id ? { ...item, emergencyAlerts: value } : item))} aria-label={`Allow emergency handoffs with ${contact.name}`} />Emergency handoff preference</label>
+          </div>
+          <p className="mt-2 text-[11px] text-muted-foreground">Contact acknowledgement is unavailable; calls and messages are always user initiated.</p>
           <div className="mt-3 grid grid-cols-2 gap-2">
             {contact.phone ? <Button asChild size="sm" variant="secondary"><a href={`tel:${contact.phone}`}><Phone className="h-3.5 w-3.5" /> Call</a></Button> : <Button size="sm" variant="secondary" disabled><Phone className="h-3.5 w-3.5" /> No number</Button>}
-            <Button size="sm" variant="secondary" onClick={() => void shareJourney(contact)}><Share2 className="h-3.5 w-3.5" /> Share journey</Button>
+            <Button size="sm" variant="secondary" onClick={() => void shareJourney(contact)} disabled={contact.journeySharing === false}><Share2 className="h-3.5 w-3.5" /> {contact.journeySharing === false ? "Sharing off" : "Share journey"}</Button>
           </div>
         </Panel>
       ))}

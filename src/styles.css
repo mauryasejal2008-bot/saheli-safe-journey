@@ -63,9 +63,10 @@
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
   --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
   --color-primary-glow: var(--primary-glow);
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans", "Noto Sans Devanagari", "Noto Sans Bengali", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Kannada", "Noto Sans Malayalam", "Noto Sans Gujarati", "Noto Sans Gurmukhi", "Noto Sans Arabic", ui-sans-serif, system-ui, sans-serif;
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -96,6 +97,7 @@
   --destructive: oklch(0.62 0.23 22);
   --destructive-foreground: oklch(0.99 0 0);
   --success: oklch(0.72 0.16 155);
+  --success-foreground: oklch(0.16 0.03 270);
   --warning: oklch(0.8 0.15 80);
   --border: oklch(1 0 0 / 9%);
   --input: oklch(1 0 0 / 12%);

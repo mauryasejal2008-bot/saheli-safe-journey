@@ -34,11 +34,20 @@ export function extendJourney(journey: Journey, minutes: number, now: number): J
     durationMinutes: (journey.durationMinutes ?? 60) + minutes,
     deadlineAt: Math.max(now, journeyDeadline(journey)) + extension,
     journeyEndsAt: Math.max(now, journeyEnd(journey)) + extension,
+    sharingExpiresAt: Math.max(now, journeySharingExpiresAt(journey)) + extension,
   };
 }
 
+export function journeySharingExpiresAt(journey: Journey) {
+  return journey.sharingExpiresAt ?? journeyEnd(journey);
+}
+
+export function isJourneySharingExpired(journey: Journey, now: number) {
+  return journey.status !== "active" || journeySharingExpiresAt(journey) <= now;
+}
+
 export function completeJourney(journey: Journey, now: number): Journey {
-  return { ...journey, status: "arrived", completedAt: now };
+  return { ...journey, status: "arrived", completedAt: now, sharingExpiresAt: now };
 }
 
 export function formatCountdown(milliseconds: number) {

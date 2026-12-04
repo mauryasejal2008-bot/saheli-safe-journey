@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 
 /** Local data layer and the single future swap point for a cloud backend. */
-export type Contact = { id: string; name: string; phone: string; relation: string; trusted: boolean; primary?: boolean };
+export type Contact = {
+  id: string; name: string; phone: string; relation: string; trusted: boolean; primary?: boolean;
+  journeySharing?: boolean; emergencyAlerts?: boolean;
+};
 export type LocationSnapshot = { lat: number; lon: number; accuracy: number; timestamp: number };
 export type Report = {
   id: string;
@@ -16,6 +19,8 @@ export type Report = {
   lat?: number;
   lon?: number;
   classification?: "ai" | "fallback";
+  photo?: string;
+  status?: "unverified" | "needs-review" | "resolved";
 };
 export type ChatMsg = { id: string; role: "user" | "assistant"; content: string };
 export type Journey = {
@@ -35,14 +40,24 @@ export type Journey = {
   remindersEnabled?: boolean;
   completedAt?: number;
   lastLocation?: LocationSnapshot;
+  sharingExpiresAt?: number;
 };
-export type Profile = { name: string };
+export type RescueRecipient = {
+  contactId: string; name: string; phone: string;
+  handoff: "not-shared" | "share-opened" | "copied" | "sms-opened" | "failed" | "demo";
+  updatedAt: number;
+};
+export type EmergencySession = { startedAt: number; recipients?: RescueRecipient[]; demo?: boolean };
+export type Profile = { name: string; onboardingComplete?: boolean };
+export type SettingsLanguage = "en" | "hi" | "hinglish" | "bn" | "mr" | "ta" | "te" | "kn" | "ml" | "gu" | "pa" | "ur";
 export type Settings = {
-  language: "en" | "hi";
+  language: SettingsLanguage;
   notifications: boolean;
   defaultDuration: number;
   checkInEvery: number;
   escalationDelay: number;
+  sosCountdown: number;
+  countryCode: "IN";
   theme: "midnight" | "contrast";
 };
 
@@ -52,6 +67,8 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultDuration: 45,
   checkInEvery: 10,
   escalationDelay: 5,
+  sosCountdown: 5,
+  countryCode: "IN",
   theme: "midnight",
 };
 

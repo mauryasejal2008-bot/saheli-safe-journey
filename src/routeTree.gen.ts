@@ -15,6 +15,7 @@ import { Route as CommunityRouteImport } from './routes/community'
 import { Route as CompanionRouteImport } from './routes/companion'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as JourneyRouteImport } from './routes/journey'
+import { Route as ResourcesRouteImport } from './routes/resources'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SosRouteImport } from './routes/sos'
 
@@ -48,6 +49,11 @@ const JourneyRoute = JourneyRouteImport.update({
   path: '/journey',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ResourcesRoute = ResourcesRouteImport.update({
+  id: '/resources',
+  path: '/resources',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -66,6 +72,7 @@ export interface FileRoutesByFullPath {
   '/companion': typeof CompanionRoute
   '/help': typeof HelpRoute
   '/journey': typeof JourneyRoute
+  '/resources': typeof ResourcesRoute
   '/settings': typeof SettingsRoute
   '/sos': typeof SosRoute
 }
@@ -76,6 +83,7 @@ export interface FileRoutesByTo {
   '/companion': typeof CompanionRoute
   '/help': typeof HelpRoute
   '/journey': typeof JourneyRoute
+  '/resources': typeof ResourcesRoute
   '/settings': typeof SettingsRoute
   '/sos': typeof SosRoute
 }
@@ -87,6 +95,7 @@ export interface FileRoutesById {
   '/companion': typeof CompanionRoute
   '/help': typeof HelpRoute
   '/journey': typeof JourneyRoute
+  '/resources': typeof ResourcesRoute
   '/settings': typeof SettingsRoute
   '/sos': typeof SosRoute
 }
@@ -99,6 +108,7 @@ export interface FileRouteTypes {
     | '/companion'
     | '/help'
     | '/journey'
+    | '/resources'
     | '/settings'
     | '/sos'
   fileRoutesByTo: FileRoutesByTo
@@ -109,6 +119,7 @@ export interface FileRouteTypes {
     | '/companion'
     | '/help'
     | '/journey'
+    | '/resources'
     | '/settings'
     | '/sos'
   id:
@@ -119,6 +130,7 @@ export interface FileRouteTypes {
     | '/companion'
     | '/help'
     | '/journey'
+    | '/resources'
     | '/settings'
     | '/sos'
   fileRoutesById: FileRoutesById
@@ -130,6 +142,7 @@ export interface RootRouteChildren {
   CompanionRoute: typeof CompanionRoute
   HelpRoute: typeof HelpRoute
   JourneyRoute: typeof JourneyRoute
+  ResourcesRoute: typeof ResourcesRoute
   SettingsRoute: typeof SettingsRoute
   SosRoute: typeof SosRoute
 }
@@ -178,6 +191,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof JourneyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/resources': {
+      id: '/resources'
+      path: '/resources'
+      fullPath: '/resources'
+      preLoaderRoute: typeof ResourcesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings': {
       id: '/settings'
       path: '/settings'
@@ -202,6 +222,7 @@ const rootRouteChildren: RootRouteChildren = {
   CompanionRoute: CompanionRoute,
   HelpRoute: HelpRoute,
   JourneyRoute: JourneyRoute,
+  ResourcesRoute: ResourcesRoute,
   SettingsRoute: SettingsRoute,
   SosRoute: SosRoute,
 }

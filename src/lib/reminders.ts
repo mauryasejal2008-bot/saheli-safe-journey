@@ -1,5 +1,6 @@
 import { journeyDeadline } from "@/lib/journey";
-import type { Journey } from "@/lib/store";
+import type { Journey, SettingsLanguage } from "@/lib/store";
+import { translate } from "@/lib/i18n";
 
 export type ReminderMode = "unsupported" | "denied" | "default" | "granted" | "scheduled" | "best-effort" | "error";
 
@@ -32,7 +33,7 @@ async function closePrevious(registration: ServiceWorkerRegistration, journey: J
   notifications.forEach((notification) => notification.close());
 }
 
-export async function scheduleJourneyReminder(journey: Journey): Promise<ReminderMode> {
+export async function scheduleJourneyReminder(journey: Journey, language: SettingsLanguage = "en"): Promise<ReminderMode> {
   if (!("Notification" in window)) return "unsupported";
   if (Notification.permission !== "granted") return Notification.permission;
   if (journey.remindersEnabled === false) return "default";
@@ -40,8 +41,8 @@ export async function scheduleJourneyReminder(journey: Journey): Promise<Reminde
     const registration = await reminderWorker();
     await closePrevious(registration, journey);
     const deadlineAt = journeyDeadline(journey);
-    const title = "Saheli check-in reminder";
-    const body = `Your journey to ${journey.to} needs a check-in. Open Saheli to confirm you are safe.`;
+    const title = translate(language, "reminderTitle");
+    const body = `${translate(language, "reminderBody")} ${journey.to}`;
     const tag = tagFor(journey);
     const timestampWindow = window as unknown as { TimestampTrigger?: new (timestamp: number) => object };
 
@@ -61,12 +62,12 @@ export async function scheduleJourneyReminder(journey: Journey): Promise<Reminde
   }
 }
 
-export async function showOverdueReminder(journey: Journey) {
+export async function showOverdueReminder(journey: Journey, language: SettingsLanguage = "en") {
   if (!("Notification" in window) || Notification.permission !== "granted" || journey.remindersEnabled === false) return;
   try {
     const registration = await reminderWorker();
-    await registration.showNotification("Saheli check-in overdue", {
-      body: `Your check-in for ${journey.to} is overdue. Open Saheli for safety actions.`,
+    await registration.showNotification(translate(language, "overdueTitle"), {
+      body: `${translate(language, "overdueBody")} ${journey.to}`,
       tag: tagFor(journey), icon: "/saheli-192.png", data: { url: "/journey" },
     });
   } catch {

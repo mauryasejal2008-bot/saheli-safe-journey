@@ -10,8 +10,9 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import { useLocalStore, type Contact, type Journey, type Settings, DEFAULT_SETTINGS, type LocationSnapshot } from "@/lib/store";
-import { checkInJourney, completeJourney, escalationAvailable, extendJourney, formatCountdown, formatTime, isJourneyOverdue, journeyDeadline, journeyEnd } from "@/lib/journey";
+import { checkInJourney, completeJourney, escalationAvailable, extendJourney, formatCountdown, formatTime, isJourneyOverdue, isJourneySharingExpired, journeyDeadline, journeyEnd, journeySharingExpiresAt } from "@/lib/journey";
 import { cancelJourneyReminder, notificationPermission, requestReminderPermission, scheduleJourneyReminder, showOverdueReminder, type ReminderMode } from "@/lib/reminders";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/journey")({
   head: () => headFor("Journey Guardian", "Persistent journey deadlines, timed check-ins, overdue recovery and trusted-contact actions."),
@@ -20,6 +21,8 @@ export const Route = createFileRoute("/journey")({
 
 function JourneyPage() {
   const [journey, setJourney] = useLocalStore<Journey | null>("journey", null);
+  const [history, setHistory] = useLocalStore<Journey[]>("journeyHistory", []);
+  const { t, language } = useI18n();
   const [contacts] = useLocalStore<Contact[]>("contacts", []);
   const [settings] = useLocalStore<Settings>("settings", DEFAULT_SETTINGS);
   const [now, setNow] = useState(Date.now());
@@ -41,12 +44,12 @@ function JourneyPage() {
   useEffect(() => {
     if (!journey || journey.status !== "active") return;
     if (journey.remindersEnabled !== false && notificationPermission() === "granted") {
-      void scheduleJourneyReminder(journey).then(setReminderMode);
+      void scheduleJourneyReminder(journey, language).then(setReminderMode);
     } else {
       setReminderMode(notificationPermission());
     }
     if (isJourneyOverdue(journey, Date.now())) {
-      void showOverdueReminder(journey);
+      void showOverdueReminder(journey, language);
       if (overdueToast.current !== journeyDeadline(journey)) {
         overdueToast.current = journeyDeadline(journey);
         toast.warning("Check-in overdue", { description: "Your saved deadline passed. Choose a safety action." });
@@ -56,23 +59,26 @@ function JourneyPage() {
 
   const update = (next: Journey) => {
     setJourney(next);
-    if (next.status === "active" && next.remindersEnabled !== false) void scheduleJourneyReminder(next).then(setReminderMode);
-    if (next.status === "arrived") void cancelJourneyReminder(next);
+    if (next.status === "active" && next.remindersEnabled !== false) void scheduleJourneyReminder(next, language).then(setReminderMode);
+    if (next.status === "arrived") {
+      void cancelJourneyReminder(next);
+      setHistory((previous) => previous.some((item) => item.startedAt === next.startedAt) ? previous : [next, ...previous].slice(0, 30));
+    }
   };
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Journey Guardian" subtitle="Your deadline stays saved across refreshes, app switching and device locks." icon={<RouteIcon className="h-5 w-5" />} />
+      <PageHeader title={t("journeyGuardian")} subtitle="Your deadline stays saved across refreshes, app switching and device locks." icon={<RouteIcon className="h-5 w-5" />} />
       {journey?.status === "active" ? (
         <ActiveJourney journey={journey} now={now} contacts={contacts} reminderMode={reminderMode} onUpdate={update} />
       ) : (
-        <PlanForm contacts={contacts} settings={settings} onStart={update} lastArrived={journey?.status === "arrived" ? journey : null} />
+        <PlanForm contacts={contacts} settings={settings} onStart={update} lastArrived={journey?.status === "arrived" ? journey : null} history={history} />
       )}
     </div>
   );
 }
 
-function PlanForm({ contacts, settings, onStart, lastArrived }: { contacts: Contact[]; settings: Settings; onStart: (journey: Journey) => void; lastArrived: Journey | null }) {
+function PlanForm({ contacts, settings, onStart, lastArrived, history }: { contacts: Contact[]; settings: Settings; onStart: (journey: Journey) => void; lastArrived: Journey | null; history: Journey[] }) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [duration, setDuration] = useState(settings.defaultDuration);
@@ -99,7 +105,7 @@ function PlanForm({ contacts, settings, onStart, lastArrived }: { contacts: Cont
       from: from.trim(), to: to.trim(), eta: formatTime(journeyEndsAt), checkInEvery: every,
       notifyIds: ids, startedAt: now, lastCheckIn: now, status: "active", durationMinutes: duration,
       deadlineAt: Math.min(now + every * 60000, journeyEndsAt), journeyEndsAt,
-      recurring, escalationDelayMinutes: escalation, remindersEnabled: reminders, ...(location ? { lastLocation: location } : {}),
+      recurring, escalationDelayMinutes: escalation, remindersEnabled: reminders, sharingExpiresAt: journeyEndsAt, ...(location ? { lastLocation: location } : {}),
     };
     onStart(next);
     setStarting(false);
@@ -135,10 +141,10 @@ function PlanForm({ contacts, settings, onStart, lastArrived }: { contacts: Cont
           <div className="space-y-2"><Label htmlFor="escalation">Escalation delay after missed check-in (min)</Label><Input id="escalation" type="number" min={1} max={120} required value={escalation} onChange={(event) => setEscalation(Math.max(1, Number(event.target.value) || 1))} /></div>
           <div>
             <Label>Trusted contacts for this journey</Label>
-            {contacts.length === 0 ? (
+            {contacts.filter((contact) => contact.journeySharing !== false).length === 0 ? (
               <p className="mt-2 text-sm text-muted-foreground">No contacts yet. <Link to="/circle" className="text-primary-glow underline">Add your Trusted Circle</Link>.</p>
             ) : (
-              <ul className="mt-2 space-y-2">{contacts.map((contact) => (
+              <ul className="mt-2 space-y-2">{contacts.filter((contact) => contact.journeySharing !== false).map((contact) => (
                 <li key={contact.id} className="flex items-center gap-3 rounded-xl bg-secondary/35 p-2.5">
                   <Checkbox id={"n" + contact.id} checked={ids.includes(contact.id)} onCheckedChange={(value) => setIds((previous) => value ? [...previous, contact.id] : previous.filter((id) => id !== contact.id))} />
                   <label htmlFor={"n" + contact.id} className="text-sm">{contact.name} <span className="text-muted-foreground">· {contact.relation}</span></label>
@@ -154,6 +160,7 @@ function PlanForm({ contacts, settings, onStart, lastArrived }: { contacts: Cont
           <Button type="submit" className="min-h-12 w-full bg-gradient-primary" disabled={starting}>{starting ? "Starting…" : "Start Safe Journey"}</Button>
         </form>
       </Panel>
+      {history.length > 0 && <Panel><h2 className="font-semibold">Journey history</h2><p className="mt-1 text-xs text-muted-foreground">Completed on this device. Location sharing expires at safe arrival.</p><ul className="mt-3 divide-y divide-border">{history.slice(0, 10).map((item) => <li key={item.startedAt} className="py-3 text-sm"><div className="flex items-center justify-between gap-3"><span className="min-w-0 truncate font-medium">{item.from} → {item.to}</span><span className="shrink-0 text-xs text-success">Arrived</span></div><p className="mt-1 text-xs text-muted-foreground">{new Date(item.completedAt ?? item.startedAt).toLocaleString()} · Sharing expired</p></li>)}</ul></Panel>}
     </>
   );
 }
@@ -168,6 +175,7 @@ function ActiveJourney({ journey, now, contacts, reminderMode, onUpdate }: { jou
   const selected = contacts.filter((contact) => journey.notifyIds.includes(contact.id));
   const primary = selected.find((contact) => contact.primary) ?? selected[0] ?? contacts.find((contact) => contact.primary);
   const location = journey.lastLocation;
+  const sharingExpired = isJourneySharingExpired(journey, now);
 
   const checkIn = () => {
     const next = checkInJourney(journey, Date.now());
@@ -185,7 +193,7 @@ function ActiveJourney({ journey, now, contacts, reminderMode, onUpdate }: { jou
     toast.success("Safe arrival recorded");
   };
   const share = async () => {
-    const locationText = location ? `\nLast location (${new Date(location.timestamp).toLocaleString()}): https://www.openstreetmap.org/?mlat=${location.lat}&mlon=${location.lon}` : "\nNo location captured.";
+    const locationText = !sharingExpired && location ? `\nLast location (${new Date(location.timestamp).toLocaleString()}): https://www.openstreetmap.org/?mlat=${location.lat}&mlon=${location.lon}` : sharingExpired ? "\nLocation sharing has expired; coordinates are not included." : "\nNo location captured.";
     const text = `Saheli journey: ${journey.from} → ${journey.to}\nStarted: ${new Date(journey.startedAt).toLocaleString()}\nCheck-in deadline: ${new Date(deadline).toLocaleString()}${locationText}`;
     try {
       if (navigator.share) await navigator.share({ title: "My Saheli journey", text });
@@ -212,6 +220,7 @@ function ActiveJourney({ journey, now, contacts, reminderMode, onUpdate }: { jou
           <span className="rounded-xl bg-secondary/45 p-3">Journey ends<br /><strong className="mt-1 block text-foreground">{formatTime(journeyEnd(journey))}</strong></span>
           <span className="rounded-xl bg-secondary/45 p-3">Last check-in<br /><strong className="mt-1 block text-foreground">{formatTime(journey.lastCheckIn)}</strong></span>
         </div>
+        <p className="mt-3 text-xs text-muted-foreground">Location sharing expires {formatTime(journeySharingExpiresAt(journey))}. Expired shares never include coordinates.</p>
         <Button onClick={checkIn} className="mt-4 min-h-12 w-full bg-gradient-primary"><CheckCircle2 className="h-5 w-5" /> I’m Safe</Button>
         <div className="mt-2 grid grid-cols-2 gap-2">
           <Button variant="secondary" onClick={() => setExtending((value) => !value)}><Plus className="h-4 w-4" /> Extend timer</Button>
@@ -239,7 +248,7 @@ function ActiveJourney({ journey, now, contacts, reminderMode, onUpdate }: { jou
       </Panel>
 
       <Panel>
-        <div className="flex items-start gap-3">{journey.remindersEnabled === false ? <BellOff className="mt-0.5 h-5 w-5 text-muted-foreground" /> : <Bell className="mt-0.5 h-5 w-5 text-primary-glow" />}<div><h2 className="text-sm font-semibold">Notification status</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{journey.remindersEnabled === false ? "Device reminders are off for this journey." : reminderMode === "scheduled" ? "Reminder scheduled with the device/browser." : reminderMode === "best-effort" ? "Best-effort reminder while the browser is running. A fully closed browser cannot be guaranteed." : reminderMode === "denied" ? "Notifications are blocked in browser settings." : reminderMode === "unsupported" ? "Notifications are not supported here; reopen Saheli to detect overdue check-ins." : "Reminder permission is not enabled."}</p></div></div>
+        <div className="flex items-start gap-3">{journey.remindersEnabled === false ? <BellOff className="mt-0.5 h-5 w-5 text-muted-foreground" /> : <Bell className="mt-0.5 h-5 w-5 text-primary-glow" />}<div><h2 className="text-sm font-semibold">Notification status</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{journey.remindersEnabled === false ? "Device reminders are off for this journey." : reminderMode === "scheduled" ? "Reminder scheduled with the device/browser." : reminderMode === "best-effort" ? "Best-effort reminder while the browser is running. A fully closed browser cannot be guaranteed." : reminderMode === "denied" ? "Notifications are blocked in browser settings." : reminderMode === "unsupported" ? "Notifications are not supported here; reopen Saheli to detect overdue check-ins." : "Reminder permission is not enabled."}</p><p className="mt-2 text-xs leading-relaxed text-muted-foreground">Guaranteed closed-app monitoring needs a native Android foreground service or backend Web Push scheduler. This web app does not claim either.</p></div></div>
       </Panel>
 
       <Panel>

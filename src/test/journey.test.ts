@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkInJourney, completeJourney, escalationAvailable, extendJourney, isJourneyOverdue, journeyDeadline } from "@/lib/journey";
+import { checkInJourney, completeJourney, escalationAvailable, extendJourney, isJourneyOverdue, isJourneySharingExpired, journeyDeadline, journeySharingExpiresAt } from "@/lib/journey";
 import type { Journey } from "@/lib/store";
 
 const start = Date.UTC(2026, 0, 1, 12, 0, 0);
@@ -32,6 +32,19 @@ describe("persistent Journey Guardian rules", () => {
   it("opens consent-based escalation only after the configured delay", () => {
     expect(escalationAvailable(active, start + 899999)).toBe(false);
     expect(escalationAvailable(active, start + 900000)).toBe(true);
+  });
+
+  it("expires location coordinates at safe arrival", () => {
+    const completed = completeJourney(active, start + 300000);
+    expect(isJourneySharingExpired(completed, start + 300000)).toBe(true);
+    expect(journeySharingExpiresAt(completed)).toBe(start + 300000);
+  });
+
+  it("extends the location-sharing expiry with the journey", () => {
+    const extended = extendJourney(active, 5, start + 120000);
+    expect(journeySharingExpiresAt(extended)).toBe(start + 3900000);
+    expect(isJourneySharingExpired(extended, start + 3899999)).toBe(false);
+    expect(isJourneySharingExpired(extended, start + 3900000)).toBe(true);
   });
 
   it("keeps a completed journey completed when time advances", () => {
