@@ -10,6 +10,13 @@
 - [x] Extend nearby help metadata, operating hours, verification labels and incorrect-information reporting.
 - [x] Improve demo scenarios without sending real alerts or mixing demo and real data.
 - [x] Add focused journey expiry, multilingual and routing tests; confirm the preview build is healthy.
-- [ ] Complete translation of secondary detail copy and obtain regional expert review — blocked by workspace credits and reviewer availability.
-- [ ] Complete full browser and physical-device validation — blocked by workspace credits.
+- [ ] Obtain expert review of critical regional translations; full secondary-copy translation remains outside this reliability review.
+- [ ] Complete physical-device validation of Android notifications and telephone/SMS handoffs — requires a physical device.
 - [x] Report working, partial, demo-only and native/backend-dependent capabilities precisely.
+
+## Reliability review
+- [x] Inspect all existing screens, safety data handling, reminders and AI boundaries.
+- [x] Fix explicit SOS selections, location denial, form validation and failed local writes.
+- [x] Centralise reminders across navigation and correct notification preferences.
+- [x] Run regression tests and browser workflows across all existing routes.
+- [x] Record verified results and remaining external-service limitations in RELIABILITY.md.

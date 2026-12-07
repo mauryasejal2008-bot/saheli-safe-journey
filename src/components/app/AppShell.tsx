@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { DEFAULT_SETTINGS, isDemoSession, useLocalStore, type Profile, type Settings } from "@/lib/store";
 import { useI18n, type TranslationKey } from "@/lib/i18n";
 import { NetworkStatus } from "@/components/app/NetworkStatus";
+import { JourneyMonitoring } from "./JourneyMonitoring";
 import { LanguageOnboarding } from "@/components/app/LanguageOnboarding";
 
 const NAV = [
@@ -25,7 +26,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="app-surface mx-auto flex min-h-screen max-w-md flex-col bg-background md:max-w-2xl lg:max-w-4xl">
       <TopHeader />
       <LanguageOnboarding />
-      <main className="flex-1 px-5 pb-32 pt-6 md:px-8">{children}</main>
+      <main className="flex-1 px-5 pb-32 pt-6 md:px-8"><JourneyMonitoring>{children}</JourneyMonitoring></main>
       <nav aria-label="Main navigation" className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md border-t border-border bg-card/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 shadow-nav backdrop-blur-xl md:max-w-xl">
         <ul className="grid grid-cols-5 items-end">{NAV.map(({ to, label, icon: Icon }) => <li key={to}><Link to={to} activeOptions={{ exact: to === "/" }} aria-label={label === "navSOS" ? t("openEmergency") : t(label)} className="group flex min-h-12 flex-col items-center gap-1.5 rounded-2xl px-1 text-[10px] font-medium text-muted-foreground transition-colors data-[status=active]:text-primary-glow">
           {to === "/sos" ? <span className="-mt-8 grid h-14 w-14 place-items-center rounded-full border-4 border-background bg-gradient-sos text-destructive-foreground shadow-sos transition-transform group-active:scale-95"><Icon className="h-6 w-6" /></span> : <span className="grid h-8 w-12 place-items-center rounded-full transition-colors group-data-[status=active]:bg-accent"><Icon className="h-5 w-5 transition-transform group-active:scale-90" /></span>}<span>{t(label)}</span>
@@ -51,7 +52,7 @@ function TopHeader() {
       <div className="flex shrink-0 items-center gap-2">
         <NetworkStatus />
         <Link to="/settings" className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground" aria-label="Settings and privacy"><SettingsIcon className="h-4 w-4" /></Link>
-        <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (next) setDraft(profile.name); }}><DialogTrigger asChild><button className="group flex shrink-0 items-center gap-2 rounded-full border border-border bg-card p-1.5 pr-2.5 transition-colors hover:border-primary/40" aria-label="Edit your profile"><span className="grid h-8 w-8 place-items-center rounded-full bg-accent text-xs font-bold text-primary-glow">{profile.name ? profile.name.charAt(0).toUpperCase() : <UserRound className="h-4 w-4" />}</span><span className="hidden max-w-16 truncate text-xs font-semibold min-[380px]:block">{profile.name || t("profile")}</span></button></DialogTrigger>
+        <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (next) setDraft(profile.name); }}><DialogTrigger asChild><Button variant="ghost" className="group flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-border bg-card p-1.5 transition-colors hover:border-primary/40" aria-label="Edit your profile"><span className="grid h-8 w-8 place-items-center rounded-full bg-accent text-xs font-bold text-primary-glow">{profile.name ? profile.name.charAt(0).toUpperCase() : <UserRound className="h-4 w-4" />}</span><span className="hidden max-w-16 truncate text-xs font-semibold min-[480px]:block">{profile.name || t("profile")}</span></Button></DialogTrigger>
           <DialogContent className="max-w-[calc(100%-2rem)] rounded-3xl border-border bg-card"><DialogHeader><div className="mb-2 grid h-12 w-12 place-items-center rounded-2xl bg-accent text-primary-glow"><UserRound className="h-6 w-6" /></div><DialogTitle>Your profile</DialogTitle><DialogDescription>Your name is saved only on this device.</DialogDescription></DialogHeader><form onSubmit={saveProfile} className="space-y-4"><div className="space-y-2"><Label htmlFor="profile-name">Display name</Label><Input id="profile-name" autoFocus maxLength={80} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="How should we greet you?" /></div><Button type="submit" className="w-full bg-gradient-primary">Save profile</Button></form><Link to="/circle" onClick={() => setOpen(false)} className="flex items-center justify-between rounded-2xl border border-border bg-secondary/50 p-3 text-sm font-medium">Manage Trusted Circle<ChevronRight className="h-4 w-4 text-muted-foreground" /></Link></DialogContent>
         </Dialog>
       </div>

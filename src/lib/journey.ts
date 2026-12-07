@@ -19,6 +19,7 @@ export function escalationAvailable(journey: Journey, now: number) {
 }
 
 export function checkInJourney(journey: Journey, now: number): Journey {
+  if (journey.status !== "active") return journey;
   const recurring = journey.recurring ?? true;
   return {
     ...journey,
@@ -28,12 +29,14 @@ export function checkInJourney(journey: Journey, now: number): Journey {
 }
 
 export function extendJourney(journey: Journey, minutes: number, now: number): Journey {
+  if (journey.status !== "active" || !Number.isFinite(minutes) || minutes <= 0) return journey;
   const extension = minutes * MINUTE;
   return {
     ...journey,
     durationMinutes: (journey.durationMinutes ?? 60) + minutes,
     deadlineAt: Math.max(now, journeyDeadline(journey)) + extension,
     journeyEndsAt: Math.max(now, journeyEnd(journey)) + extension,
+    eta: formatTime(Math.max(now, journeyEnd(journey)) + extension),
     sharingExpiresAt: Math.max(now, journeySharingExpiresAt(journey)) + extension,
   };
 }
@@ -48,6 +51,14 @@ export function isJourneySharingExpired(journey: Journey, now: number) {
 
 export function completeJourney(journey: Journey, now: number): Journey {
   return { ...journey, status: "arrived", completedAt: now, sharingExpiresAt: now };
+}
+
+export function journeyMessage(journey: Journey, now = Date.now()) {
+  const location = journey.lastLocation;
+  const locationText = !isJourneySharingExpired(journey, now) && location
+    ? `Last captured location (${new Date(location.timestamp).toLocaleString()}, ±${Math.round(location.accuracy)}m): https://www.openstreetmap.org/?mlat=${location.lat}&mlon=${location.lon}\nThis is a snapshot, not live tracking. Copied coordinates cannot be revoked.`
+    : "Location not included: sharing expired or no location captured.";
+  return `Saheli journey: ${journey.from} → ${journey.to}\nStatus: ${journey.status}\nStarted: ${new Date(journey.startedAt).toLocaleString()}\nExpected arrival: ${new Date(journeyEnd(journey)).toLocaleString()}\nCheck-in deadline: ${new Date(journeyDeadline(journey)).toLocaleString()}\n${locationText}`;
 }
 
 export function formatCountdown(milliseconds: number) {

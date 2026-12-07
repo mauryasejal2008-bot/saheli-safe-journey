@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkInJourney, completeJourney, escalationAvailable, extendJourney, isJourneyOverdue, isJourneySharingExpired, journeyDeadline, journeySharingExpiresAt } from "@/lib/journey";
+import { checkInJourney, completeJourney, escalationAvailable, extendJourney, isJourneyOverdue, isJourneySharingExpired, journeyDeadline, journeySharingExpiresAt, journeyMessage } from "@/lib/journey";
 import type { Journey } from "@/lib/store";
 
 const start = Date.UTC(2026, 0, 1, 12, 0, 0);
@@ -11,6 +11,16 @@ const active: Journey = {
 };
 
 describe("persistent Journey Guardian rules", () => {
+  it("does not reactivate or edit completed journeys through check-in or extension", () => {
+    const completed = completeJourney(active, start + 300000);
+    expect(checkInJourney(completed, start + 900000)).toEqual(completed);
+    expect(extendJourney(completed, 5, start + 900000)).toEqual(completed);
+  });
+  it("omits expired coordinates from newly prepared journey messages", () => {
+    const located = { ...active, lastLocation: { lat: 28.6, lon: 77.2, accuracy: 10, timestamp: start } };
+    expect(journeyMessage(located, start).includes("mlat=28.6")).toBe(true);
+    expect(journeyMessage(located, start + 3600000).includes("mlat=28.6")).toBe(false);
+  });
   it("derives overdue state from the saved absolute deadline after reopening", () => {
     expect(journeyDeadline(active)).toBe(start + 600000);
     expect(isJourneyOverdue(active, start + 599999)).toBe(false);

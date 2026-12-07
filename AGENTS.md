@@ -35,3 +35,5 @@ use the editor.
 - Contact alerts are never claimed as delivered; device reminders are described by actual permission and scheduling capability, and all simulations are labelled DEMO MODE.
 - Journey deadlines use persisted absolute timestamps; the dedicated notification worker has no app-shell cache because closed-browser delivery is not guaranteed.
 - Never invent verified locations or phone numbers; nearby places come from OpenStreetMap labelled unverified, samples labelled DEMO MODE.
+- Validate safety forms and persisted records through the shared client-safe schemas; corrupt data falls back safely and failed writes never mutate saved state.
+- Keep a single journey reminder coordinator mounted in the app shell; serialise reminder replacements so navigation and rapid check-ins cannot leave outdated schedules.

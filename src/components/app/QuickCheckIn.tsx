@@ -7,11 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/app/AppShell";
 import { useLocalStore, uid, type Contact, type Journey } from "@/lib/store";
 import { checkInJourney, formatTime, journeyDeadline } from "@/lib/journey";
-import { scheduleJourneyReminder } from "@/lib/reminders";
 import { useI18n } from "@/lib/i18n";
 
 export function QuickCheckIn() {
-  const { t, language } = useI18n();
+  const { t } = useI18n();
   const [journey, setJourney] = useLocalStore<Journey | null>("journey", null);
   const [contacts] = useLocalStore<Contact[]>("contacts", []);
   const [, setEvents] = useLocalStore<{ id: string; kind: "safe" | "contact"; at: number }[]>("quickCheckIns", []);
@@ -21,11 +20,10 @@ export function QuickCheckIn() {
 
   const safe = () => {
     const at = Date.now();
-    setEvents((previous) => [...previous.slice(-19), { id: uid(), kind: "safe", at }]);
+    if (!setEvents((previous) => [...previous.slice(-19), { id: uid(), kind: "safe", at }])) return;
     if (!active) { toast.success(t("imSafe"), { description: new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }); return; }
     const next = checkInJourney(active, at);
-    setJourney(next);
-    if (next.remindersEnabled !== false) void scheduleJourneyReminder(next, language);
+    if (!setJourney(next)) return;
     toast.success(t("imSafe"), { description: `${t("nextCheckIn")}: ${formatTime(journeyDeadline(next))}` });
   };
   const share = async () => {

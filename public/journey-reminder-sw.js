@@ -1,5 +1,7 @@
 // Dedicated notification worker only: this does not cache the application shell.
 const timers = new Map();
+self.addEventListener("install", (event) => event.waitUntil(self.skipWaiting()));
+self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
 self.addEventListener("message", (event) => {
   const data = event.data;
@@ -12,13 +14,13 @@ self.addEventListener("message", (event) => {
     const delay = Math.max(0, data.deadlineAt - Date.now());
     const timer = setTimeout(async () => {
       timers.delete(data.journeyId);
-      await self.registration.showNotification(data.title, {
+      try { await self.registration.showNotification(data.title, {
         body: data.body,
         tag: data.tag,
         icon: "/saheli-192.png",
         badge: "/saheli-192.png",
         data: { url: "/journey" },
-      });
+      }); } catch { /* Browser delivery failed; in-app overdue recovery remains available. */ }
     }, Math.min(delay, 2147483647));
     timers.set(data.journeyId, timer);
   }

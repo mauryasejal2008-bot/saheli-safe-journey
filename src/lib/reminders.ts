@@ -12,17 +12,23 @@ export function notificationPermission(): NotificationPermission | "unsupported"
 
 async function reminderWorker() {
   if (!("serviceWorker" in navigator)) throw new Error("Service workers are unavailable");
-  return navigator.serviceWorker.register("/journey-reminder-sw.js", { scope: "/" });
+  await navigator.serviceWorker.register("/journey-reminder-sw.js", { scope: "/" });
+  return Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error("Notification worker did not activate")), 10000)),
+  ]);
 }
 
 export async function requestReminderPermission(): Promise<ReminderMode> {
   if (!("Notification" in window)) return "unsupported";
-  const permission = Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission;
+  let permission: NotificationPermission;
+  try { permission = Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission; }
+  catch { return "error"; }
   if (permission === "denied") return "denied";
   if (permission === "default") return "default";
   try {
     await reminderWorker();
-    return "default";
+    return "granted";
   } catch {
     return "error";
   }
@@ -55,7 +61,8 @@ export async function scheduleJourneyReminder(journey: Journey, language: Settin
       return "scheduled";
     }
 
-    registration.active?.postMessage({ type: "SCHEDULE_REMINDER", journeyId: journey.startedAt, deadlineAt, title, body, tag });
+    if (!registration.active) return "error";
+    registration.active.postMessage({ type: "SCHEDULE_REMINDER", journeyId: journey.startedAt, deadlineAt, title, body, tag });
     return "best-effort";
   } catch {
     return "error";

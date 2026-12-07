@@ -8,7 +8,7 @@ import { QuickCheckIn } from "@/components/app/QuickCheckIn";
 import { Button } from "@/components/ui/button";
 import { DEFAULT_SETTINGS, useLocalStore, type Profile, type Journey, type Contact, type Settings } from "@/lib/store";
 import { checkInJourney, formatCountdown, formatTime, isJourneyOverdue, journeyDeadline } from "@/lib/journey";
-import { notificationPermission, requestReminderPermission, scheduleJourneyReminder } from "@/lib/reminders";
+import { notificationPermission, requestReminderPermission } from "@/lib/reminders";
 import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/")({
@@ -59,15 +59,14 @@ function Home() {
   const checkIn = () => {
     if (!active) return;
     const next = checkInJourney(active, Date.now());
-    setJourney(next);
-    if (next.remindersEnabled !== false) void scheduleJourneyReminder(next, settings.language);
+    if (!setJourney(next)) return;
     toast.success("Check-in recorded", { description: `Next deadline ${formatTime(journeyDeadline(next))}` });
   };
   const enableNotifications = async () => {
     await requestReminderPermission();
     const next = notificationPermission(); setPermission(next);
     setSettings((previous) => ({ ...previous, notifications: next === "granted" }));
-    if (next === "granted" && active) void scheduleJourneyReminder({ ...active, remindersEnabled: true }, settings.language);
+    if (next === "granted" && active) setJourney({ ...active, remindersEnabled: true });
   };
 
   return (

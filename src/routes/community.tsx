@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { categorizeReport } from "@/lib/ai.functions";
 import { useLocalStore, uid, type Report } from "@/lib/store";
+import { reportFormSchema } from "@/lib/safety-validation";
 import { useGeolocation } from "@/lib/geo";
 
 export const Route = createFileRoute("/community")({
@@ -50,6 +51,7 @@ function Community() {
   const [form, setForm] = useState(emptyForm);
   const [location, setLocation] = useState<{ lat: number; lon: number } | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
+  const [formError, setFormError] = useState("");
   const [photoError, setPhotoError] = useState("");
   const [filter, setFilter] = useState("All");
   const geo = useGeolocation();
@@ -70,19 +72,25 @@ function Community() {
     catch (error) { setPhotoError(error instanceof Error ? error.message : "Couldn’t process this photo"); }
   };
   const saveReport = (result: { category: string; severity: "low" | "medium" | "high"; ai: boolean }) => {
+    const parsed = reportFormSchema.safeParse(form);
+    if (!parsed.success) { setFormError(parsed.error.issues[0]?.message ?? "Check the report details."); return; }
+    setFormError("");
     const report: Report = {
-      id: uid(), ...form, category: result.ai ? result.category : form.category, severity: result.severity,
+      id: uid(), ...parsed.data, category: result.ai ? result.category : form.category, severity: result.severity,
       createdAt: Date.now(), upvotes: 0, classification: result.ai ? "ai" : "fallback", status: "unverified",
       ...(location ?? {}), ...(photo ? { photo } : {}),
     };
-    setReports((previous) => [report, ...previous]);
+    if (!setReports((previous) => [report, ...previous])) return;
     setForm(emptyForm); setLocation(null); setPhoto(null);
     toast.success(result.ai ? `AI suggested “${result.category}”` : navigator.onLine ? "Report saved with your category" : "Offline report saved on this device");
   };
   const submit = () => {
+    const parsed = reportFormSchema.safeParse(form);
+    if (!parsed.success) { setFormError(parsed.error.issues[0]?.message ?? "Check the report details."); return; }
+    setFormError("");
     if (!navigator.onLine) { saveReport({ category: form.category, severity: "medium", ai: false }); return; }
     mutation.mutate({ data: { title: form.title, description: form.description } }, {
-      onSuccess: saveReport,
+      onSuccess: (result) => { saveReport(result); if (!result.ai) toast.info("AI categorisation was unavailable. Your report was saved with your selected category."); },
       onError: () => toast.error("AI is unavailable. Your draft is still here; retry or save without AI."),
     });
   };
@@ -96,12 +104,14 @@ function Community() {
     <PageHeader title="Community Safety" subtitle="User-submitted, unverified reports stored privately on this device." icon={<Megaphone className="h-5 w-5" />} />
     <Panel>
       <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); submit(); }}>
-        <div className="space-y-1.5"><Label htmlFor="rt">What’s the concern?</Label><Input id="rt" required maxLength={200} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} placeholder="e.g. Streetlight not working" /></div>
-        <div className="space-y-1.5"><Label htmlFor="rc">Category</Label><select id="rc" className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })}>{categories.map((category) => <option key={category}>{category}</option>)}</select></div>
-        <div className="space-y-1.5"><Label htmlFor="rd">Description</Label><Textarea id="rd" required maxLength={2000} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="Describe only what you observed; avoid names, faces and personal details." /></div>
-        <div className="space-y-1.5"><Label htmlFor="ra">Area / approximate landmark</Label><Input id="ra" required maxLength={160} value={form.area} onChange={(event) => setForm({ ...form, area: event.target.value })} placeholder="e.g. Near Gate 2, City Park" /></div>
-        <Button type="button" variant="secondary" className="w-full" onClick={() => void attachLocation()} disabled={geo.loading}><LocateFixed className="h-4 w-4" />{geo.loading ? "Getting location…" : location ? `Location attached · ${location.lat.toFixed(4)}, ${location.lon.toFixed(4)}` : "Attach current location (optional)"}</Button>
-        <div className="rounded-2xl border border-dashed border-border p-3"><Label htmlFor="report-photo" className="flex cursor-pointer items-center gap-2 text-sm"><Camera className="h-4 w-4 text-primary-glow" /> Optional photo</Label><Input id="report-photo" type="file" accept="image/*" className="mt-2" onChange={(event) => void attachPhoto(event.target.files?.[0])} /><p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">Avoid faces, number plates and identifying details. Photos are resized and stored only in this browser.</p>{photoError && <p role="alert" className="mt-2 text-xs text-destructive">{photoError}</p>}{photo && <div className="relative mt-3"><img src={photo} alt="Report attachment preview" className="max-h-56 w-full rounded-xl object-cover" /><Button type="button" size="icon" variant="destructive" className="absolute right-2 top-2" onClick={() => setPhoto(null)} aria-label="Remove photo"><Trash2 className="h-4 w-4" /></Button></div>}</div>
+        <div className="space-y-1.5"><Label htmlFor="rt">What’s the concern?</Label><Input id="rt" disabled={mutation.isPending} required maxLength={200} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} placeholder="e.g. Streetlight not working" /></div>
+        <div className="space-y-1.5"><Label htmlFor="rc">Category</Label><select disabled={mutation.isPending} id="rc" className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })}>{categories.map((category) => <option key={category}>{category}</option>)}</select></div>
+        <div className="space-y-1.5"><Label htmlFor="rd">Description</Label><Textarea id="rd" disabled={mutation.isPending} required maxLength={2000} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="Describe only what you observed; avoid names, faces and personal details." /></div>
+        <div className="space-y-1.5"><Label htmlFor="ra">Area / approximate landmark</Label><Input id="ra" disabled={mutation.isPending} required maxLength={160} value={form.area} onChange={(event) => setForm({ ...form, area: event.target.value })} placeholder="e.g. Near Gate 2, City Park" /></div>
+        <Button type="button" variant="secondary" className="w-full" onClick={() => void attachLocation()} disabled={geo.loading || mutation.isPending}><LocateFixed className="h-4 w-4" />{geo.loading ? "Getting location…" : location ? `Location attached · ${location.lat.toFixed(4)}, ${location.lon.toFixed(4)}` : "Attach current location (optional)"}</Button>
+        <div className="rounded-2xl border border-dashed border-border p-3"><Label htmlFor="report-photo" className="flex cursor-pointer items-center gap-2 text-sm"><Camera className="h-4 w-4 text-primary-glow" /> Optional photo</Label><Input id="report-photo" disabled={mutation.isPending} type="file" accept="image/*" className="mt-2" onChange={(event) => void attachPhoto(event.target.files?.[0])} /><p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">Avoid faces, number plates and identifying details. Photos are resized and stored only in this browser.</p>{photoError && <p role="alert" className="mt-2 text-xs text-destructive">{photoError}</p>}{photo && <div className="relative mt-3"><img src={photo} alt="Report attachment preview" className="max-h-56 w-full rounded-xl object-cover" /><Button type="button" size="icon" variant="destructive" className="absolute right-2 top-2" onClick={() => setPhoto(null)} aria-label="Remove photo"><Trash2 className="h-4 w-4" /></Button></div>}</div>
+        {geo.error && <p role="alert" className="text-sm text-destructive">{geo.error}</p>}
+        {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
         <Button type="submit" className="min-h-11 w-full bg-gradient-primary" disabled={mutation.isPending}>{mutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Submit & categorise with AI</Button>
         <Button type="button" variant="secondary" className="w-full" disabled={mutation.isPending || !form.title.trim() || !form.description.trim() || !form.area.trim()} onClick={() => saveReport({ category: form.category, severity: "medium", ai: false })}><WifiOff className="h-4 w-4" /> Save without AI (works offline)</Button>
         <p className="text-xs leading-relaxed text-muted-foreground">Reports and photos stay on this device. With AI categorisation, title and description are sent to the AI service. Reports are not officially confirmed danger zones.</p>

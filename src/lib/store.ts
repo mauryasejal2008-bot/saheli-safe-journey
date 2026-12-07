@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { decodeStoredValue, storedSchemas } from "./safety-validation";
 
 /** Local data layer and the single future swap point for a cloud backend. */
 export type Contact = {
@@ -88,51 +90,49 @@ function keyFor(key: string) {
 export function useLocalStore<T>(key: string, initial: T) {
   const [value, setValue] = useState<T>(initial);
   const [ready, setReady] = useState(false);
+  const latest = useRef(initial);
+  const defaultValue = useRef(initial);
 
   useEffect(() => {
     const storageKey = keyFor(key);
-    try {
-      const raw = localStorage.getItem(storageKey);
-      if (raw) setValue(JSON.parse(raw) as T);
-    } catch {
-      setValue(initial);
-    }
+    const accept = (next: T) => { latest.current = next; setValue(next); };
+    try { accept(decodeStoredValue(key, localStorage.getItem(storageKey), defaultValue.current)); }
+    catch { accept(defaultValue.current); }
     setReady(true);
     const set = listeners.get(storageKey) ?? new Set();
-    const fn = (v: unknown) => setValue(v as T);
+    const fn = (v: unknown) => accept(v as T);
     const onStorage = (event: StorageEvent) => {
-      if (event.key !== storageKey) return;
-      try {
-        setValue(event.newValue ? (JSON.parse(event.newValue) as T) : initial);
-      } catch {
-        setValue(initial);
-      }
+      if (event.key === storageKey || event.key === null) accept(decodeStoredValue(key, event.newValue, defaultValue.current));
     };
     set.add(fn);
     listeners.set(storageKey, set);
     window.addEventListener("storage", onStorage);
     return () => {
       set.delete(fn);
+      if (!set.size) listeners.delete(storageKey);
       window.removeEventListener("storage", onStorage);
     };
   }, [key]);
 
-  const update = useCallback(
-    (next: T | ((prev: T) => T)) => {
-      setValue((prev) => {
-        const value = typeof next === "function" ? (next as (p: T) => T)(prev) : next;
-        const storageKey = keyFor(key);
-        try {
-          localStorage.setItem(storageKey, JSON.stringify(value));
-          listeners.get(storageKey)?.forEach((listener) => queueMicrotask(() => listener(value)));
-        } catch {
-          // Keep the current session usable when storage is blocked or full.
-        }
-        return value;
-      });
-    },
-    [key],
-  );
+  const update = useCallback((next: T | ((prev: T) => T)): boolean => {
+    const value = typeof next === "function" ? (next as (p: T) => T)(latest.current) : next;
+    const schema = storedSchemas[key];
+    if (schema && !schema.safeParse(value).success) {
+      toast.error("These details could not be saved. Check the entered values.");
+      return false;
+    }
+    try {
+      const storageKey = keyFor(key);
+      localStorage.setItem(storageKey, JSON.stringify(value));
+      latest.current = value;
+      setValue(value);
+      listeners.get(storageKey)?.forEach((listener) => listener(value));
+      return true;
+    } catch {
+      toast.error("Not saved on this device", { description: "Browser storage is blocked or full. Free space or enable storage and retry." });
+      return false;
+    }
+  }, [key]);
   return [value, update, ready] as const;
 }
 

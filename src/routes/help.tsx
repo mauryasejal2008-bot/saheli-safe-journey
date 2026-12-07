@@ -35,6 +35,7 @@ function km(a: number, b: number, c: number, d: number) {
 function Help() {
   const geo = useGeolocation();
   const [places, setPlaces] = useState<Place[] | null>(null);
+  const [searchLocation, setSearchLocation] = useState<Coords | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | Kind>("all");
@@ -47,18 +48,20 @@ function Help() {
     if (!navigator.onLine) { setError("Nearby searches need a connection. Saved emergency resources remain available."); return; }
     const { lat, lon } = location;
     setLoading(true); setError(null);
+    setPlaces(null);
+    setSearchLocation(location);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 25000);
     try {
       const query = `[out:json][timeout:20];(nwr["amenity"="hospital"](around:5000,${lat},${lon});nwr["amenity"="police"](around:5000,${lat},${lon});nwr["amenity"="pharmacy"](around:5000,${lat},${lon});nwr["emergency"="ambulance_station"](around:5000,${lat},${lon}););out center 200;`;
-      const response = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: "data=" + encodeURIComponent(query), signal: controller.signal });
+      const response = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "data=" + encodeURIComponent(query), signal: controller.signal });
       if (!response.ok) throw new Error("Nearby service unavailable");
       const data = await response.json() as { elements?: OverpassElement[] };
       if (!Array.isArray(data.elements)) throw new Error("Invalid nearby response");
       const results = data.elements.flatMap((element): Place[] => {
         const latitude = element.lat ?? element.center?.lat;
         const longitude = element.lon ?? element.center?.lon;
-        if (latitude === undefined || longitude === undefined) return [];
+        if (typeof latitude !== "number" || typeof longitude !== "number" || !Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return [];
         const amenity = element.tags?.["amenity"];
         const kind: Kind = amenity === "police" ? "police" : amenity === "pharmacy" ? "pharmacy" : amenity === "hospital" ? "hospital" : "ems";
         const phone = element.tags?.["phone"] ?? element.tags?.["contact:phone"];
@@ -66,7 +69,7 @@ function Help() {
         return [{ id: `${element.type}:${element.id}`, name: element.tags?.["name"] ?? `Unnamed ${kind}`, kind, lat: latitude, lon: longitude, dist: km(lat, lon, latitude, longitude), ...(phone ? { phone } : {}), ...(openingHours ? { openingHours } : {}) }];
       }).sort((a, b) => a.dist - b.dist);
       setPlaces(results);
-    } catch { setError("Couldn’t load nearby places. Check your connection and retry."); }
+    } catch { setError("Couldn’t load nearby places. The public map service may be unavailable or rate-limiting requests. Retry later; call 112 for an emergency."); }
     finally { clearTimeout(timeout); setLoading(false); }
   };
   const refresh = async () => { const location = await geo.request(); if (location) await search(location); };
@@ -84,9 +87,11 @@ function Help() {
     <PageHeader title="Nearby Help" subtitle="Real location-based OpenStreetMap results, always unverified." icon={<MapPin className="h-5 w-5" />} />
     <Panel>
       <LocationStatus />
-      {geo.coords && <iframe title="Map around your captured location" className="mt-3 h-56 w-full rounded-2xl border border-border" src={osmEmbed(geo.coords.lat, geo.coords.lon, 0.02)} />}
+      {searchLocation && geo.permission === "granted" && <iframe title="Map around your captured location" className="mt-3 h-56 w-full rounded-2xl border border-border" src={osmEmbed(searchLocation.lat, searchLocation.lon, 0.02)} />}
       <div className="mt-3 grid grid-cols-2 gap-2"><Button onClick={() => void search()} disabled={loading || !geo.coords}>{loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Navigation className="h-4 w-4" />} Search nearby</Button><Button variant="secondary" onClick={() => void refresh()} disabled={loading || geo.loading}><RefreshCw className="h-4 w-4" /> Refresh location</Button></div>
       {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
+      {geo.error && <p role="alert" className="mt-3 text-sm text-destructive">{geo.error}</p>}
+      {loading && <p role="status" className="mt-3 text-sm text-muted-foreground">Searching OpenStreetMap within 5 km…</p>}
     </Panel>
 
     {places && <Panel>

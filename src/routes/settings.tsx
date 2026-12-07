@@ -29,13 +29,13 @@ function SettingsPage() {
   const [clearOpen, setClearOpen] = useState(false);
 
   useEffect(() => { setPermission(notificationPermission()); setDemo(isDemoSession()); }, []);
-  const updateNumber = (key: "defaultDuration" | "checkInEvery" | "escalationDelay" | "sosCountdown", value: number) => setSettings((previous) => ({ ...previous, [key]: Math.max(1, value || 1) }));
+  const updateNumber = (key: "defaultDuration" | "checkInEvery" | "escalationDelay" | "sosCountdown", value: number) => setSettings((previous) => ({ ...previous, [key]: Math.min(key === "defaultDuration" ? 1440 : key === "sosCountdown" ? 30 : 120, Math.max(key === "sosCountdown" ? 3 : 1, Math.round(value) || 1)) }));
   const toggleNotifications = async (enabled: boolean) => {
-    if (!enabled) { setSettings((previous) => ({ ...previous, notifications: false })); return; }
+    if (!enabled) { setSettings((previous) => ({ ...previous, notifications: false })); if (journey?.status === "active") setJourney({ ...journey, remindersEnabled: false }); return; }
     await requestReminderPermission();
     const current = notificationPermission(); setPermission(current);
     setSettings((previous) => ({ ...previous, notifications: current === "granted" }));
-    if (current === "granted") toast.success("Device notifications enabled");
+    if (current === "granted") { if (journey?.status === "active") setJourney({ ...journey, remindersEnabled: true }); toast.success("Notification permission granted", { description: "Delivery remains browser-dependent." }); }
     else toast.info(current === "denied" ? "Notifications are blocked in browser settings" : "Notification permission was not enabled");
   };
   const reload = () => window.location.reload();
@@ -50,7 +50,7 @@ function SettingsPage() {
     <PageHeader title={t("settings")} subtitle="Your preferences and data stay under your control." icon={<SettingsIcon className="h-5 w-5" />} />
     {demo && <Panel className="border-warning/30 bg-warning/5"><div className="flex items-center gap-2 text-sm font-semibold text-warning"><FlaskConical className="h-4 w-4" /> DEMO MODE is active</div><p className="mt-1 text-xs text-muted-foreground">Demo data and Rescue Relay simulations are isolated from your real data.</p></Panel>}
 
-    <Panel><h2 className="font-semibold">{t("profile")}</h2><div className="mt-3 space-y-2"><Label htmlFor="settings-name">Display name</Label><div className="flex gap-2"><Input id="settings-name" maxLength={80} value={profile.name} onChange={(event) => setProfile((previous) => ({ ...previous, name: event.target.value }))} placeholder="Your name" /><Button variant="secondary" onClick={() => { setProfile((previous) => ({ ...previous, name: profile.name.trim(), onboardingComplete: true })); toast.success("Profile saved"); }}>{t("save")}</Button></div></div></Panel>
+    <Panel><h2 className="font-semibold">{t("profile")}</h2><div className="mt-3 space-y-2"><Label htmlFor="settings-name">Display name</Label><div className="flex gap-2"><Input id="settings-name" maxLength={80} value={profile.name} onChange={(event) => setProfile((previous) => ({ ...previous, name: event.target.value }))} placeholder="Your name" /><Button variant="secondary" onClick={() => { if (setProfile((previous) => ({ ...previous, name: profile.name.trim(), onboardingComplete: true }))) toast.success("Profile saved"); }}>{t("save")}</Button></div></div></Panel>
 
     <Panel><h2 className="flex items-center gap-2 font-semibold"><Languages className="h-4 w-4 text-primary-glow" /> {t("language")} & appearance</h2><div className="mt-4 grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
       <div className="space-y-2"><Label htmlFor="language">{t("language")}</Label><select id="language" className="h-11 w-full rounded-md border border-input bg-background px-2 text-sm" value={settings.language} onChange={(event) => setSettings((previous) => ({ ...previous, language: event.target.value as LanguageCode }))}>{LANGUAGES.map((item) => <option key={item.code} value={item.code}>{item.native} · {item.name}</option>)}</select></div>

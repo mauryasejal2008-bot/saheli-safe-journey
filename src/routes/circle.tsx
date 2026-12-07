@@ -9,6 +9,8 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { contactFormSchema } from "@/lib/safety-validation";
+import { journeyMessage } from "@/lib/journey";
 import { useLocalStore, uid, type Contact, type Journey } from "@/lib/store";
 
 export const Route = createFileRoute("/circle")({
@@ -34,29 +36,29 @@ function Circle() {
     setOpen(true);
   };
   const save = () => {
-    const name = form.name.trim();
-    const phone = form.phone.replace(/[\s()-]/g, "");
-    const relation = form.relation.trim();
-    if (!name || !relation) { setError("Name and relationship are required."); return; }
-    if (!/^\+?\d{6,15}$/.test(phone)) { setError("Enter a valid phone number with 6–15 digits."); return; }
+    const parsed = contactFormSchema.safeParse(form);
+    if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? "Check the contact details."); return; }
+    const { name, phone, relation } = parsed.data;
     if (contacts.some((contact) => contact.id !== editing?.id && contact.phone.replace(/[\s()-]/g, "") === phone)) { setError("This phone number is already in your circle."); return; }
-    if (editing) setContacts((previous) => previous.map((contact) => contact.id === editing.id ? { ...contact, name, phone, relation } : contact));
-    else setContacts((previous) => [...previous, { id: uid(), name, phone, relation, trusted: true, primary: previous.length === 0, journeySharing: true, emergencyAlerts: true }]);
+    const saved = editing
+      ? setContacts((previous) => previous.map((contact) => contact.id === editing.id ? { ...contact, name, phone, relation } : contact))
+      : setContacts((previous) => [...previous, { id: uid(), name, phone, relation, trusted: true, primary: previous.length === 0, journeySharing: true, emergencyAlerts: true }]);
+    if (!saved) { setError("Not saved. Browser storage is blocked or full; retry after freeing space."); return; }
     setOpen(false);
     toast.success(editing ? "Contact updated" : "Contact added");
   };
   const makePrimary = (id: string) => {
-    setContacts((previous) => previous.map((contact) => ({ ...contact, primary: contact.id === id })));
+    if (!setContacts((previous) => previous.map((contact) => ({ ...contact, primary: contact.id === id })))) return;
     toast.success("Primary contact updated");
   };
   const shareJourney = async (contact: Contact) => {
     const text = journey?.status === "active"
-      ? `For ${contact.name}: My Saheli journey is from ${journey.from} to ${journey.to}, started ${new Date(journey.startedAt).toLocaleString()}. Please check in with me.`
+      ? `For ${contact.name}: ${journeyMessage(journey)}`
       : `For ${contact.name}: I’m using Saheli Journey Guardian and would like you in my Trusted Circle.`;
     try {
       if (navigator.share) await navigator.share({ title: "Saheli journey details", text });
       else { await navigator.clipboard.writeText(text); toast.success("Message copied — send it yourself"); }
-    } catch { /* User cancelled sharing. */ }
+    } catch (error) { if (!(error instanceof DOMException && error.name === "AbortError")) toast.error("Sharing is unavailable. Retry or call your contact."); }
   };
 
   return (
@@ -82,7 +84,7 @@ function Circle() {
             <label className="flex items-center gap-2 text-xs text-muted-foreground"><Switch checked={contact.journeySharing !== false} onCheckedChange={(value) => setContacts((previous) => previous.map((item) => item.id === contact.id ? { ...item, journeySharing: value } : item))} aria-label={`Allow journey sharing with ${contact.name}`} />Journey-specific sharing permission</label>
             <label className="flex items-center gap-2 text-xs text-muted-foreground"><Switch checked={contact.emergencyAlerts !== false} onCheckedChange={(value) => setContacts((previous) => previous.map((item) => item.id === contact.id ? { ...item, emergencyAlerts: value } : item))} aria-label={`Allow emergency handoffs with ${contact.name}`} />Emergency handoff preference</label>
           </div>
-          <p className="mt-2 text-[11px] text-muted-foreground">Contact acknowledgement is unavailable; calls and messages are always user initiated.</p>
+          <p className="mt-2 text-[11px] text-muted-foreground">Selection is a preference, not a sent message. Contact acknowledgement is unavailable; calls and messages require your action.</p>
           <div className="mt-3 grid grid-cols-2 gap-2">
             {contact.phone ? <Button asChild size="sm" variant="secondary"><a href={`tel:${contact.phone}`}><Phone className="h-3.5 w-3.5" /> Call</a></Button> : <Button size="sm" variant="secondary" disabled><Phone className="h-3.5 w-3.5" /> No number</Button>}
             <Button size="sm" variant="secondary" onClick={() => void shareJourney(contact)} disabled={contact.journeySharing === false}><Share2 className="h-3.5 w-3.5" /> {contact.journeySharing === false ? "Sharing off" : "Share journey"}</Button>
@@ -94,16 +96,16 @@ function Circle() {
         <DialogContent className="rounded-3xl"><DialogHeader><DialogTitle>{editing ? "Edit contact" : "Add contact"}</DialogTitle><DialogDescription>Use a number the person has agreed to share with you.</DialogDescription></DialogHeader>
           <form id="contact-form" className="space-y-3" onSubmit={(event) => { event.preventDefault(); save(); }}>
             <div className="space-y-1.5"><Label htmlFor="cn">Name</Label><Input id="cn" required maxLength={80} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></div>
-            <div className="space-y-1.5"><Label htmlFor="cp">Phone number</Label><Input id="cp" required type="tel" autoComplete="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} placeholder="+91 98765 43210" /></div>
+            <div className="space-y-1.5"><Label htmlFor="cp">Phone number</Label><Input id="cp" required maxLength={40} aria-invalid={Boolean(error)} aria-describedby={error ? "contact-error" : undefined} type="tel" autoComplete="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} placeholder="+91 98765 43210" /></div>
             <div className="space-y-1.5"><Label htmlFor="cr">Relationship</Label><Input id="cr" required maxLength={60} value={form.relation} onChange={(event) => setForm({ ...form, relation: event.target.value })} placeholder="e.g. Sister, Friend" /></div>
-            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+            {error && <p id="contact-error" role="alert" className="text-sm text-destructive">{error}</p>}
           </form>
           <DialogFooter><Button type="submit" form="contact-form">Save contact</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
       <AlertDialog open={Boolean(removing)} onOpenChange={(value) => { if (!value) setRemoving(null); }}>
-        <AlertDialogContent className="rounded-3xl"><AlertDialogHeader><AlertDialogTitle>Remove {removing?.name}?</AlertDialogTitle><AlertDialogDescription>This removes the contact from this device. Existing journey history is not changed.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Keep contact</AlertDialogCancel><AlertDialogAction className="bg-destructive text-destructive-foreground" onClick={() => { if (removing) setContacts((previous) => previous.filter((contact) => contact.id !== removing.id)); setRemoving(null); toast.success("Contact removed"); }}>Remove</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
+        <AlertDialogContent className="rounded-3xl"><AlertDialogHeader><AlertDialogTitle>Remove {removing?.name}?</AlertDialogTitle><AlertDialogDescription>This removes the contact from this device. Existing journey history is not changed.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Keep contact</AlertDialogCancel><AlertDialogAction className="bg-destructive text-destructive-foreground" onClick={() => { if (removing) if (!setContacts((previous) => previous.filter((contact) => contact.id !== removing.id))) return; setRemoving(null); toast.success("Contact removed"); }}>Remove</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
       </AlertDialog>
     </div>
   );
