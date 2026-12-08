@@ -1,9 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { LANGUAGES, translate } from "@/lib/i18n";
 
- describe("multilingual safety controls", () => {
+describe("multilingual safety controls", () => {
   it("exposes all 12 requested language options", () => {
-    expect(LANGUAGES.map((item) => item.code)).toEqual(["en", "hi", "hinglish", "bn", "mr", "ta", "te", "kn", "ml", "gu", "pa", "ur"]);
+    expect(LANGUAGES.map((item) => item.code)).toEqual([
+      "en",
+      "hi",
+      "hinglish",
+      "bn",
+      "mr",
+      "ta",
+      "te",
+      "kn",
+      "ml",
+      "gu",
+      "pa",
+      "ur",
+    ]);
   });
 
   it("provides non-empty core SOS and check-in wording in every language", () => {

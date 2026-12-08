@@ -15,7 +15,10 @@ export function isJourneyOverdue(journey: Journey, now: number) {
 }
 
 export function escalationAvailable(journey: Journey, now: number) {
-  return isJourneyOverdue(journey, now) && now >= journeyDeadline(journey) + (journey.escalationDelayMinutes ?? 5) * MINUTE;
+  return (
+    isJourneyOverdue(journey, now) &&
+    now >= journeyDeadline(journey) + (journey.escalationDelayMinutes ?? 5) * MINUTE
+  );
 }
 
 export function checkInJourney(journey: Journey, now: number): Journey {
@@ -55,9 +58,10 @@ export function completeJourney(journey: Journey, now: number): Journey {
 
 export function journeyMessage(journey: Journey, now = Date.now()) {
   const location = journey.lastLocation;
-  const locationText = !isJourneySharingExpired(journey, now) && location
-    ? `Last captured location (${new Date(location.timestamp).toLocaleString()}, ±${Math.round(location.accuracy)}m): https://www.openstreetmap.org/?mlat=${location.lat}&mlon=${location.lon}\nThis is a snapshot, not live tracking. Copied coordinates cannot be revoked.`
-    : "Location not included: sharing expired or no location captured.";
+  const locationText =
+    !isJourneySharingExpired(journey, now) && location
+      ? `Last captured location (${new Date(location.timestamp).toLocaleString()}, ±${Math.round(location.accuracy)}m): https://www.openstreetmap.org/?mlat=${location.lat}&mlon=${location.lon}\nThis is a snapshot, not live tracking. Copied coordinates cannot be revoked.`
+      : "Location not included: sharing expired or no location captured.";
   return `Saheli journey: ${journey.from} → ${journey.to}\nStatus: ${journey.status}\nStarted: ${new Date(journey.startedAt).toLocaleString()}\nExpected arrival: ${new Date(journeyEnd(journey)).toLocaleString()}\nCheck-in deadline: ${new Date(journeyDeadline(journey)).toLocaleString()}\n${locationText}`;
 }
 

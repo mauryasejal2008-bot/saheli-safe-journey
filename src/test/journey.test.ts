@@ -1,13 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { checkInJourney, completeJourney, escalationAvailable, extendJourney, isJourneyOverdue, isJourneySharingExpired, journeyDeadline, journeySharingExpiresAt, journeyMessage } from "@/lib/journey";
+import {
+  checkInJourney,
+  completeJourney,
+  escalationAvailable,
+  extendJourney,
+  isJourneyOverdue,
+  isJourneySharingExpired,
+  journeyDeadline,
+  journeySharingExpiresAt,
+  journeyMessage,
+} from "@/lib/journey";
 import type { Journey } from "@/lib/store";
 
 const start = Date.UTC(2026, 0, 1, 12, 0, 0);
 const active: Journey = {
-  from: "College", to: "Hostel", eta: "13:00", checkInEvery: 10, notifyIds: [],
-  startedAt: start, lastCheckIn: start, status: "active", durationMinutes: 60,
-  deadlineAt: start + 10 * 60000, journeyEndsAt: start + 60 * 60000,
-  recurring: true, escalationDelayMinutes: 5,
+  from: "College",
+  to: "Hostel",
+  eta: "13:00",
+  checkInEvery: 10,
+  notifyIds: [],
+  startedAt: start,
+  lastCheckIn: start,
+  status: "active",
+  durationMinutes: 60,
+  deadlineAt: start + 10 * 60000,
+  journeyEndsAt: start + 60 * 60000,
+  recurring: true,
+  escalationDelayMinutes: 5,
 };
 
 describe("persistent Journey Guardian rules", () => {
@@ -17,7 +36,10 @@ describe("persistent Journey Guardian rules", () => {
     expect(extendJourney(completed, 5, start + 900000)).toEqual(completed);
   });
   it("omits expired coordinates from newly prepared journey messages", () => {
-    const located = { ...active, lastLocation: { lat: 28.6, lon: 77.2, accuracy: 10, timestamp: start } };
+    const located = {
+      ...active,
+      lastLocation: { lat: 28.6, lon: 77.2, accuracy: 10, timestamp: start },
+    };
     expect(journeyMessage(located, start).includes("mlat=28.6")).toBe(true);
     expect(journeyMessage(located, start + 3600000).includes("mlat=28.6")).toBe(false);
   });

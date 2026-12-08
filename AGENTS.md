@@ -37,3 +37,4 @@ use the editor.
 - Never invent verified locations or phone numbers; nearby places come from OpenStreetMap labelled unverified, samples labelled DEMO MODE.
 - Validate safety forms and persisted records through the shared client-safe schemas; corrupt data falls back safely and failed writes never mutate saved state.
 - Keep a single journey reminder coordinator mounted in the app shell; serialise reminder replacements so navigation and rapid check-ins cannot leave outdated schedules.
+- Supported language codes live only in src/lib/languages.ts; i18n, validation and AI import them (one place to add a language, guarded by a test).
